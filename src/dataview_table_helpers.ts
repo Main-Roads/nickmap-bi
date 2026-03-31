@@ -18,27 +18,27 @@ import { FeatureTooltipItem } from "./data_types/FeatureTooltipItems";
 
 export function dataview_table_role_column_indices__all(data_view_table:powerbi.DataViewTable) {
     // Get unique list of roles from the list of columns.
-    // A reduce  is used to extract every column's list of roles,
-    // then Set is used to remove duplicates.
-    const role_names:string[] = Array.from(
-        new Set(
-            data_view_table.columns
-            .reduce<string[]>(
-                (acc, cur)=>[...Object.keys(cur.roles ?? {}),...acc],
-                []
-            )
-        )
-    );
+    const role_names_set = new Set<string>();
+    for (const col of data_view_table.columns) {
+        if (col.roles) {
+            for (const role of Object.keys(col.roles)) {
+                role_names_set.add(role);
+            }
+        }
+    }
+    const role_names = Array.from(role_names_set);
     // Map the name of each role to the indices of the columns that have that
     // role.
     const role_column:[string, number[]][] = role_names.map(
-        role_name=> [
-            role_name,
-            data_view_table.columns.reduce<number[]>(
-                (acc, column, column_index)=>(column.roles && role_name in column.roles)? [...acc, column_index]:acc,
-                []
-            )
-        ]
+        role_name => {
+            const indices: number[] = [];
+            data_view_table.columns.forEach((column, column_index) => {
+                if (column.roles && role_name in column.roles) {
+                    indices.push(column_index);
+                }
+            });
+            return [role_name, indices];
+        }
     )
     
     return Object.fromEntries(role_column)
@@ -67,6 +67,7 @@ export function transform_data_view(
     host:powerbi.extensibility.visual.IVisualHost,
     default_line_width:number,
     default_line_color:string,
+    precomputed_role_columns?:Record<string, number[]>,
 ):{
     road_number  : string,
     slk_from     : number,
@@ -82,7 +83,7 @@ export function transform_data_view(
         return [];
     }
     const result = [];
-    const role_columns = dataview_table_role_column_indices__all(data_view_table);
+    const role_columns = precomputed_role_columns ?? dataview_table_role_column_indices__all(data_view_table);
 
     // Create value formatters for each tooltip column
     const tooltipFormatters: IValueFormatter[] = role_columns["tooltips"]?.map(tooltip_column_index => {

@@ -63,10 +63,15 @@ export class Visual implements IVisual {
     }
 
     public update(options: VisualUpdateOptions) {
-        console.log('Visual update', options);
         
         // Extract settings from dataview
         this.formattingSettings = this.formattingSettingsService.populateFormattingSettingsModel(NickMapBIFormattingSettings, options.dataViews[0]);
+
+        // Skip data processing for resize-only updates (VisualUpdateType: Resize=4, ResizeEnd=32)
+        if (options.type === 4 || options.type === 32 || options.type === (4 | 32)) {
+            this.react_render_call();
+            return;
+        }
 
         // Check dataview is present
         if (options.dataViews.length==0 || !options.dataViews[0].table) {
@@ -92,9 +97,6 @@ export class Visual implements IVisual {
             "slk_from"   :"SLK From",
             "slk_to"     :"SLK To", 
         } as const;
-        // TODO: dataview_table_role_column_indices__all is called again 
-        //       internally in transform_data_view which is a waste.
-        //       Can it be changed to a parameter?
         const role_column_indices = dataview_table_role_column_indices__all(dataview_table);
         const columns_present = (
             new Set([...Object.keys(mandatory_columns)]
@@ -132,6 +134,7 @@ export class Visual implements IVisual {
                 this.host,
                 this.formattingSettings.line_format_settings.default_line_width.value,
                 this.formattingSettings.line_format_settings.default_line_color.value.value,
+                role_column_indices,
             )
         }catch(e){
             console.log("Error transforming powerbi data into table")
@@ -247,7 +250,7 @@ export class Visual implements IVisual {
         this.react_root.render(
             <NickMap
                 host={this.host}
-                version_node                          = {<>v4.4.2.0<br/>NickMapBI</>}
+                version_node                          = {<>v4.4.2.0</>}
 
                 layer_arcgis_rest_url                 = {map_background_settings.url_tile_arcgis.value}
                 layer_arcgis_rest_show_initial        = {map_background_settings.url_tile_arcgis_show.value}

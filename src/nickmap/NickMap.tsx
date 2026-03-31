@@ -309,7 +309,7 @@ export function NickMap(props:NickMapProps){
                             feature as any,
                             event.originalEvent?.clientX ?? 0,
                             event.originalEvent?.clientY ?? 0,
-                            event.originalEvent?.pointerType==="touch" ?? false
+                            event.originalEvent?.pointerType==="touch"
                         )
                     }
                     return;
